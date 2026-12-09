@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#087f5b">
+  <meta name="description" content="Milk collection and customer payment management">
+  <title>Milk Collection Manager</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div><h1>🥛 Milk Collection</h1><p>Collection & customer management</p></div>
+  <span class="status" id="connectionStatus">Ready</span>
+</header>
+
+<main class="wrap">
+  <nav class="tabs">
+    <button class="tab active" data-tab="collection">Collection</button>
+    <button class="tab" data-tab="customers">Customers</button>
+    <button class="tab" data-tab="reports">Reports</button>
+    <button class="tab" data-tab="settings">Rates & Backup</button>
+  </nav>
+
+  <section id="collection" class="panel active">
+    <h2>New milk collection</h2>
+    <form id="collectionForm">
+      <label for="customerSelect">Customer</label>
+      <div class="inline">
+        <select id="customerSelect" required></select>
+        <button type="button" class="secondary compact" id="quickAddCustomer">+ New</button>
+      </div>
+      <label for="milkType">Milk type</label>
+      <select id="milkType"><option value="cow">Cow</option><option value="buffalo">Buffalo</option></select>
+
+      <div class="grid three">
+        <div><label for="litres">Litres</label><input id="litres" type="number" min="0.01" step="0.01" placeholder="10" required></div>
+        <div><label for="fat">Fat <span class="optional">(optional)</span></label><input id="fat" type="number" min="0" step="0.1" placeholder="Auto from history"></div>
+        <div><label for="snf">SNF / Degree <span class="optional">(optional)</span></label><input id="snf" type="number" min="0" step="0.1" placeholder="Auto from history"></div>
+      </div>
+      <div id="averageHint" class="hint">Select a customer to check their last 10 days' average Fat and SNF.</div>
+
+      <label for="collectionDate">Collection date and time</label>
+      <input id="collectionDate" type="datetime-local" required>
+      <button class="primary full" type="submit">Save Collection</button>
+    </form>
+    <div id="lastSaved" class="notice hidden"></div>
+    <div class="summary-cards">
+      <article><small>Today's entries</small><strong id="todayEntries">0</strong></article>
+      <article><small>Today's litres</small><strong id="todayLitres">0.00</strong></article>
+      <article><small>Today's payment</small><strong id="todayAmount">₹0.00</strong></article>
+    </div>
+    <h3>Recent collections</h3><div id="recentCollections" class="record-list"></div>
+  </section>
+
+  <section id="customers" class="panel">
+    <h2>Customer management</h2>
+    <form id="customerForm" class="card-form">
+      <h3 id="customerFormTitle">Add customer</h3>
+      <input type="hidden" id="editingCustomerId">
+      <label for="customerName">Customer name</label><input id="customerName" required maxlength="80" placeholder="Enter full name">
+      <label for="customerPhone">Mobile number (optional)</label><input id="customerPhone" type="tel" inputmode="numeric" maxlength="15" placeholder="Enter mobile number">
+      <div class="inline"><button class="primary" type="submit" id="customerSubmit">Save customer</button><button class="secondary hidden" type="button" id="cancelCustomerEdit">Cancel</button></div>
+    </form>
+    <label for="customerSearch">Search by customer ID, name or phone</label><input id="customerSearch" type="search" placeholder="e.g. CUST001 or Ramesh">
+    <div id="customerList" class="record-list"></div>
+    <div id="customerDetails" class="details hidden"></div>
+  </section>
+
+  <section id="reports" class="panel">
+    <h2>Monthly reports</h2>
+    <label for="reportMonth">Select month</label><input id="reportMonth" type="month">
+    <div class="summary-cards">
+      <article><small>Total entries</small><strong id="monthEntries">0</strong></article>
+      <article><small>Total litres</small><strong id="monthLitres">0.00</strong></article>
+      <article><small>Total payable</small><strong id="monthAmount">₹0.00</strong></article>
+    </div>
+    <h3>Customer-wise monthly summary</h3>
+    <div class="table-wrap"><table><thead><tr><th>Customer ID</th><th>Name</th><th>Entries</th><th>Litres</th><th>Amount</th></tr></thead><tbody id="monthlyCustomerRows"></tbody></table></div>
+    <button id="exportMonth" class="secondary full" type="button">Export selected month CSV</button>
+    <h3>All collection records for month</h3><div id="monthlyRecords" class="record-list"></div>
+  </section>
+
+  <section id="settings" class="panel">
+    <h2>Milk rate settings</h2>
+    <p class="muted">Set a base rate, then enter the exact price adjustment for each Fat and SNF value. Positive adjustments increase the rate; negative adjustments decrease it. Fat and SNF adjustments are added to the base rate.</p>
+    <label for="cowRate">Cow base rate (₹ per litre)</label><input id="cowRate" type="number" min="0" step="0.01">
+    <label for="buffaloRate">Buffalo base rate (₹ per litre)</label><input id="buffaloRate" type="number" min="0" step="0.01">
+    <h3>Fat rate table</h3>
+    <p class="muted small">Example: Fat 3.5 = ₹0 adjustment, Fat 3.6 = +₹0.50, Fat 3.4 = +₹0.60. You can change each row independently.</p>
+    <div class="table-wrap"><table><thead><tr><th>Fat value</th><th>Rate change (₹/L)</th><th></th></tr></thead><tbody id="fatRateRows"></tbody></table></div>
+    <button id="addFatRate" class="secondary" type="button">+ Add Fat value</button>
+    <h3>SNF rate table</h3>
+    <p class="muted small">Enter the rate change for each SNF value independently. Keep SNF 8.5 at ₹0 adjustment if that is your base reference.</p>
+    <div class="table-wrap"><table><thead><tr><th>SNF value</th><th>Rate change (₹/L)</th><th></th></tr></thead><tbody id="snfRateRows"></tbody></table></div>
+    <button id="addSnfRate" class="secondary" type="button">+ Add SNF value</button>
+    <button id="saveRates" class="primary full" type="button">Save rate settings</button>
+    <p class="muted small">Final rate = Base rate + Fat adjustment + SNF adjustment. If a Fat/SNF value is not in its table, its adjustment is ₹0 until you add it. Past collection rates remain unchanged; new rates apply to new collections.</p>
+    <hr>
+    <h3>Data backup</h3>
+    <button id="backupBtn" class="secondary full" type="button">Download full backup (JSON)</button>
+    <label for="restoreFile">Restore backup</label><input id="restoreFile" type="file" accept=".json,application/json">
+    <p class="warning">Data is saved in this browser on this device. Download backups regularly. Clearing browser data or changing devices will not automatically transfer records.</p>
+  </section>
+</main>
+
+<dialog id="editRecordDialog">
+  <form id="editRecordForm">
+    <h3>Edit milk collection</h3>
+    <input type="hidden" id="editingRecordId">
+    <label for="editCustomerSelect">Customer</label><select id="editCustomerSelect" required></select>
+    <label for="editMilkType">Milk type</label><select id="editMilkType"><option value="cow">Cow</option><option value="buffalo">Buffalo</option></select>
+    <div class="grid three">
+      <div><label for="editLitres">Litres</label><input id="editLitres" type="number" min="0.01" step="0.01" required></div>
+      <div><label for="editFat">Fat</label><input id="editFat" type="number" min="0" step="0.1" required></div>
+      <div><label for="editSnf">SNF / Degree</label><input id="editSnf" type="number" min="0" step="0.1" required></div>
+    </div>
+    <label for="editCollectionDate">Collection date and time</label><input id="editCollectionDate" type="datetime-local" required>
+    <div class="inline"><button class="primary" type="submit">Save changes</button><button class="secondary" type="button" id="cancelRecordEdit">Cancel</button></div>
+  </form>
+</dialog>
+
+<dialog id="quickCustomerDialog">
+  <form id="quickCustomerForm">
+    <h3>Quick add customer</h3>
+    <label for="quickCustomerName">Customer name</label><input id="quickCustomerName" required maxlength="80">
+    <label for="quickCustomerPhone">Mobile number (optional)</label><input id="quickCustomerPhone" type="tel" maxlength="15">
+    <div class="inline"><button class="primary" type="submit">Add customer</button><button class="secondary" type="button" id="closeQuickDialog">Cancel</button></div>
+  </form>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>
